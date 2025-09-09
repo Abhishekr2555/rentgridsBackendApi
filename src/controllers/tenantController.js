@@ -4,6 +4,8 @@ const Application = require('../models/Application');
 const SavedProperty = require('../models/SavedProperty');
 const Property = require('../models/Property');
 const { uploadToCloudinary } = require('../utils/cloudinary');
+const { getPredefinedResponse, getChatbotResponse } = require("../utils/faqService");
+
 
 // Get Profile
 const getProfile = async (req, res) => {
@@ -610,6 +612,28 @@ const unsaveProperty = async (req, res) => {
   }
 };
 
+// FAQ Handler
+const generateFAQ = async (req, res) => {
+  try {
+    const { message } = req.body;
+
+    if (!message) {
+      return res.status(400).json({ error: "Message is required" });
+    }
+
+    // const predefined = getPredefinedResponse(message);
+    // if (predefined) {
+    //   return res.json({ reply: predefined });
+    // }
+
+    const reply = await getChatbotResponse(message);
+
+    res.json({ reply });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 module.exports = {
   getProfile,
   createProfile,
@@ -628,5 +652,6 @@ module.exports = {
   reapplyApplication,
   getSavedProperties,
   saveProperty,
-  unsaveProperty
+  unsaveProperty,
+  generateFAQ
 };
