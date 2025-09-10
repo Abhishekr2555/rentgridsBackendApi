@@ -1,11 +1,11 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const tenantProfileSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
+    ref: "User",
     required: true,
-    unique: true
+    unique: true,
   },
   dob: Date,
   address: String,
@@ -13,16 +13,20 @@ const tenantProfileSchema = new mongoose.Schema({
     age: Number,
     employer: String,
     occupation: String,
-    monthlyIncome: Number
+    monthlyIncome: Number,
+  },
+  workStatus: {
+    employeeStatus: String,
+    employerName: String,
   },
   propertyPreferences: {
     bhkType: {
       type: String,
-      enum: ['1RK', '1BHK', '2BHK', '3BHK', '4BHK', '5BHK+']
+      enum: ["1RK", "1BHK", "2BHK", "3BHK", "4BHK", "5BHK+"],
     },
     furnishingType: {
       type: String,
-      enum: ['furnished', 'semi-furnished', 'unfurnished']
+      enum: ["furnished", "semi-furnished", "unfurnished"],
     },
     amenities: [String],
     occupants: Number,
@@ -30,62 +34,69 @@ const tenantProfileSchema = new mongoose.Schema({
     budgetMax: Number,
     location: String,
     leaseDuration: String,
-    moveInDate: Date
+    moveInDate: Date,
   },
   preferences: {
     gender: {
       type: String,
-      enum: ['male', 'female', 'other']
+      enum: ["male", "female", "other"],
     },
     maritalStatus: {
       type: String,
-      enum: ['single', 'married', 'divorced', 'widowed']
+      enum: ["single", "married", "divorced", "widowed"],
     },
     smoker: {
       type: Boolean,
-      default: false
+      default: false,
     },
     eating: {
       type: String,
-      enum: ['veg', 'non-veg', 'both']
+      enum: ["veg", "non-veg", "both"],
     },
     language: String,
     pet: {
       type: Boolean,
-      default: false
+      default: false,
     },
     coupleFriendly: {
       type: Boolean,
-      default: false
-    }
+      default: false,
+    },
   },
   rentalHistory: {
     duration: String,
     landlordContact: String,
     previousAddress: String,
-    documents: [String]
+    documents: [String],
   },
-  documents: [{
-    docName: String,
-    docUrl: String,
-    uploadedAt: {
-      type: Date,
-      default: Date.now
-    }
-  }],
+  documents: [
+    {
+      docName: String,
+      docUrl: String,
+      uploadedAt: {
+        type: Date,
+        default: Date.now,
+      },
+    },
+  ],
   videoIntroUrl: String,
   isProfileComplete: {
     type: Boolean,
-    default: false
+    default: false,
+  },
+  applicationId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "universalTenantApplication",
+    default: null,
   },
   createdAt: {
     type: Date,
-    default: Date.now
+    default: Date.now,
   },
   updatedAt: {
     type: Date,
-    default: Date.now
-  }
+    default: Date.now,
+  },
 });
 
-module.exports = mongoose.model('TenantProfile', tenantProfileSchema);
+module.exports = mongoose.model("TenantProfile", tenantProfileSchema);

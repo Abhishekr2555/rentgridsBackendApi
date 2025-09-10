@@ -13,6 +13,8 @@ const {
   getDashboardSummary,
   getApplications,
   createApplication,
+  updateApplicationStep2,
+  updateApplicationStep3,
   getApplicationStatus,
   reapplyApplication,
   getSavedProperties,
@@ -45,11 +47,13 @@ router.post('/documents', upload.single('file'), uploadDocument);
 router.post('/video-intro', upload.single('video'), uploadVideoIntro);
 
 // Dashboard & Applications
-router.get('/dashboard/summary', getDashboardSummary);
-router.get('/applications', getApplications);
-router.post('/applications', createApplication);
-router.get('/applications/:propertyId/status', getApplicationStatus);
-router.post('/applications/:applicationId/reapply', reapplyApplication);
+// router.get('/dashboard/summary', getDashboardSummary);
+router.get('/applications/:applicationId', getApplications);
+router.post('/applications/step1', createApplication);
+router.patch('/applications/step2', updateApplicationStep2);
+router.patch('/applications/step3', updateApplicationStep3);
+// router.get('/applications/:propertyId/status', getApplicationStatus);
+// router.post('/applications/:applicationId/reapply', reapplyApplication);
 
 // Saved Properties
 router.get('/saved-properties', getSavedProperties);

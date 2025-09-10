@@ -1,31 +1,33 @@
-const User = require('../models/User');
-const TenantProfile = require('../models/TenantProfile');
-const Application = require('../models/Application');
-const SavedProperty = require('../models/SavedProperty');
-const Property = require('../models/Property');
-const { uploadToCloudinary } = require('../utils/cloudinary');
+const User = require("../models/User");
+const TenantProfile = require("../models/TenantProfile");
+const Application = require("../models/Application");
+const SavedProperty = require("../models/SavedProperty");
+const Property = require("../models/Property");
+const UniversalTenantApplication = require("../models/UniversalTenantApplication");
+const { uploadToCloudinary } = require("../utils/cloudinary");
 
 // Get Profile
 const getProfile = async (req, res) => {
   try {
-    const profile = await TenantProfile.findOne({ userId: req.user._id })
-      .populate('userId', 'fullName emailId phonenumber profilePhoto');
+    const profile = await TenantProfile.findOne({
+      userId: req.user._id,
+    }).populate("userId", "fullName emailId phonenumber profilePhoto");
 
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      data: profile
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -39,7 +41,7 @@ const createProfile = async (req, res) => {
     if (profile) {
       return res.status(400).json({
         success: false,
-        message: 'Profile already exists'
+        message: "Profile already exists",
       });
     }
 
@@ -51,54 +53,118 @@ const createProfile = async (req, res) => {
     profile = await TenantProfile.create({
       userId: req.user._id,
       address,
-      dob
+      dob,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Profile created successfully',
-      data: profile
+      message: "Profile created successfully",
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
 // Update Profile
+// const updateProfile = async (req, res) => {
+//   try {
+//     const { fullName, address, dob } = req.body;
+
+//     // Update user details if provided
+//     if (fullName) {
+//       await User.findByIdAndUpdate(req.user._id, { fullName });
+//     }
+
+//     const profile = await TenantProfile.findOneAndUpdate(
+//       { userId: req.user._id },
+//       { address, dob, updatedAt: new Date() },
+//       { new: true, runValidators: true }
+//     );
+
+//     if (!profile) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Profile not found",
+//       });
+//     }
+
+//     res.json({
+//       success: true,
+//       message: "Profile updated successfully",
+//       data: profile,
+//     });
+//   } catch (error) {
+//     res.status(500).json({
+//       success: false,
+//       message: error.message,
+//     });
+//   }
+// };
+
 const updateProfile = async (req, res) => {
   try {
-    const { fullName, address, dob } = req.body;
+    const {
+      fullName,
+      address,
+      dob,
+      personalDetails,
+      workStatus,
+      propertyPreferences,
+      preferences,
+      rentalHistory,
+      documents,
+      videoIntroUrl,
+      isProfileComplete,
+    } = req.body;
 
     // Update user details if provided
     if (fullName) {
       await User.findByIdAndUpdate(req.user._id, { fullName });
     }
 
+    // Build update object dynamically
+    const updateData = {
+      updatedAt: new Date(),
+    };
+    if (address) updateData.address = address;
+    if (dob) updateData.dob = dob;
+    if (personalDetails) updateData.personalDetails = personalDetails;
+    if (workStatus) updateData.workStatus = workStatus;
+    if (propertyPreferences)
+      updateData.propertyPreferences = propertyPreferences;
+    if (preferences) updateData.preferences = preferences;
+    if (rentalHistory) updateData.rentalHistory = rentalHistory;
+    if (documents) updateData.documents = documents;
+    if (videoIntroUrl) updateData.videoIntroUrl = videoIntroUrl;
+    if (isProfileComplete !== undefined)
+      updateData.isProfileComplete = isProfileComplete;
+
     const profile = await TenantProfile.findOneAndUpdate(
       { userId: req.user._id },
-      { address, dob, updatedAt: new Date() },
+      updateData,
       { new: true, runValidators: true }
     );
 
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Profile updated successfully',
-      data: profile
+      message: "Profile updated successfully",
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -109,29 +175,29 @@ const uploadProfilePhoto = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: 'No photo uploaded'
+        message: "No photo uploaded",
       });
     }
 
     const result = await uploadToCloudinary(
       req.file.buffer,
-      'profile_photos',
-      'image'
+      "profile_photos",
+      "image"
     );
 
     await User.findByIdAndUpdate(req.user._id, {
-      profilePhoto: result.secure_url
+      profilePhoto: result.secure_url,
     });
 
     res.json({
       success: true,
-      message: 'Profile photo uploaded successfully',
-      photoUrl: result.secure_url
+      message: "Profile photo uploaded successfully",
+      photoUrl: result.secure_url,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -150,19 +216,19 @@ const updatePersonalDetails = async (req, res) => {
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Personal details updated successfully',
-      data: profile.personalDetails
+      message: "Personal details updated successfully",
+      data: profile.personalDetails,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -181,19 +247,19 @@ const updatePropertyPreferences = async (req, res) => {
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Property preferences updated successfully',
-      data: profile.propertyPreferences
+      message: "Property preferences updated successfully",
+      data: profile.propertyPreferences,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -212,19 +278,19 @@ const updatePreferences = async (req, res) => {
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Lifestyle preferences updated successfully',
-      data: profile.preferences
+      message: "Lifestyle preferences updated successfully",
+      data: profile.preferences,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -243,19 +309,19 @@ const updateRentalHistory = async (req, res) => {
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Rental history updated successfully',
-      data: profile.rentalHistory
+      message: "Rental history updated successfully",
+      data: profile.rentalHistory,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -266,7 +332,7 @@ const uploadDocument = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: 'No document uploaded'
+        message: "No document uploaded",
       });
     }
 
@@ -274,37 +340,37 @@ const uploadDocument = async (req, res) => {
 
     const result = await uploadToCloudinary(
       req.file.buffer,
-      'tenant_documents',
-      'raw'
+      "tenant_documents",
+      "raw"
     );
 
     const profile = await TenantProfile.findOne({ userId: req.user._id });
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     profile.documents.push({
       docName,
-      docUrl: result.secure_url
+      docUrl: result.secure_url,
     });
 
     await profile.save();
 
     res.json({
       success: true,
-      message: 'Document uploaded successfully',
+      message: "Document uploaded successfully",
       document: {
         docName,
-        docUrl: result.secure_url
-      }
+        docUrl: result.secure_url,
+      },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -315,14 +381,14 @@ const uploadVideoIntro = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: 'No video uploaded'
+        message: "No video uploaded",
       });
     }
 
     const result = await uploadToCloudinary(
       req.file.buffer,
-      'video_intros',
-      'video'
+      "video_intros",
+      "video"
     );
 
     await TenantProfile.findOneAndUpdate(
@@ -332,13 +398,13 @@ const uploadVideoIntro = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Video intro uploaded successfully',
-      videoUrl: result.secure_url
+      message: "Video intro uploaded successfully",
+      videoUrl: result.secure_url,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -351,132 +417,265 @@ const getDashboardSummary = async (req, res) => {
 
     const summary = {
       totalApplications: applications.length,
-      pendingApplications: applications.filter(app => app.status === 'pending').length,
-      acceptedApplications: applications.filter(app => app.status === 'accepted').length,
+      pendingApplications: applications.filter(
+        (app) => app.status === "pending"
+      ).length,
+      acceptedApplications: applications.filter(
+        (app) => app.status === "accepted"
+      ).length,
       savedPropertiesCount: savedProperties.length,
-      recentActivity: applications.slice(-5).reverse()
+      recentActivity: applications.slice(-5).reverse(),
     };
 
     res.json({
       success: true,
-      data: summary
+      data: summary,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
 // Get Applications
+// const getApplications = async (req, res) => {
+//   try {
+//     const { status, page = 1, limit = 10 } = req.query;
+
+//     const query = { tenant: req.user._id };
+//     if (status) {
+//       query.status = status;
+//     }
+
+//     const applications = await Application.find(query)
+//       .populate("property", "title images monthlyRent location")
+//       .populate("landlord", "fullName emailId phonenumber")
+//       .sort({ appliedAt: -1 })
+//       .limit(limit * 1)
+//       .skip((page - 1) * limit);
+
+//     const total = await Application.countDocuments(query);
+
+//     res.json({
+//       success: true,
+//       data: {
+//         applications,
+//         pagination: {
+//           current: parseInt(page),
+//           total: Math.ceil(total / limit),
+//           hasNext: page * limit < total,
+//         },
+//       },
+//     });
+//   } catch (error) {
+//     res.status(500).json({
+//       success: false,
+//       message: error.message,
+//     });
+//   }
+// };
+
+// const getApplications = async (req, res) => {
+//   try {
+//     const { applicationId } = req.params;
+
+//     const application = await UniversalTenantApplication.findOne({
+//       applicationId: applicationId,
+//     }).populate("applicationId");
+
+//     if (!application) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Application not found for this tenant",
+//       });
+//     }
+
+//     res.json({ success: true, data: application });
+//   } catch (err) {
+//     res.status(500).json({ success: false, message: err.message });
+//   }
+// };
+
 const getApplications = async (req, res) => {
   try {
-    const { status, page = 1, limit = 10 } = req.query;
+    const { applicationId } = req.params; // UniversalTenantApplication._id
 
-    const query = { tenant: req.user._id };
-    if (status) {
-      query.status = status;
+    const application = await UniversalTenantApplication.findById(
+      applicationId
+    ).populate("applicationId");
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found",
+      });
     }
 
-    const applications = await Application.find(query)
-      .populate('property', 'title images monthlyRent location')
-      .populate('landlord', 'fullName emailId phonenumber')
-      .sort({ appliedAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-
-    const total = await Application.countDocuments(query);
-
-    res.json({
+    return res.status(200).json({
       success: true,
-      data: {
-        applications,
-        pagination: {
-          current: parseInt(page),
-          total: Math.ceil(total / limit),
-          hasNext: page * limit < total
-        }
-      }
+      data: application,
+      tenantProfile: application.applicationId,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error(error);
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Server error",
+      error: error.message,
     });
   }
 };
-
-// Create Application
 const createApplication = async (req, res) => {
   try {
-    const { propertyId } = req.body;
+    const userId = req.user._id;
+    const { personalDetails, workStatus } = req.body;
 
-    const property = await Property.findById(propertyId);
-    if (!property) {
+    let tenantProfile = await TenantProfile.findOne({ userId });
+    if (!tenantProfile) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "TenantProfile not found. Please create profile first.",
       });
     }
 
-    // Check if application already exists
-    const existingApplication = await Application.findOne({
-      tenant: req.user._id,
-      property: propertyId
-    });
+    let application;
 
-    if (existingApplication) {
-      return res.status(400).json({
-        success: false,
-        message: 'Application already submitted for this property'
-      });
+    if (tenantProfile.applicationId) {
+      application = await UniversalTenantApplication.findById(
+        tenantProfile.applicationId
+      );
     }
 
-    const application = await Application.create({
-      tenant: req.user._id,
-      property: propertyId,
-      landlord: property.owner
-    });
+    if (!application) {
+      application = new UniversalTenantApplication({
+        applicationId: tenantProfile._id,
+      });
+      await application.save();
+
+      tenantProfile.applicationId = application._id;
+      await tenantProfile.save();
+    }
+
+    application.personalDetails = personalDetails;
+    application.workStatus = workStatus;
+
+    await application.save();
 
     res.status(201).json({
       success: true,
-      message: 'Application submitted successfully',
-      data: application
+      message: "Step 1 saved",
+      data: application,
     });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 };
 
-// Get Application Status
+const updateApplicationStep2 = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { propertyPreferences, rentalHistory, preferences, documents } =
+      req.body;
+
+    const tenantProfile = await TenantProfile.findOne({ userId }).populate(
+      "applicationId"
+    );
+    if (!tenantProfile)
+      return res.status(404).json({
+        success: false,
+        message: "TenantProfile not found.",
+      });
+
+    const application = tenantProfile.applicationId;
+    if (!application)
+      return res.status(404).json({
+        success: false,
+        message: "Application not found. Please complete step 1 first.",
+      });
+
+    if (propertyPreferences)
+      application.propertyPreferences = propertyPreferences;
+    if (rentalHistory) application.rentalHistory = rentalHistory;
+    if (preferences) application.preferences = preferences;
+    if (documents) application.documents = documents;
+
+    await application.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Step 2 saved",
+      data: application,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+const updateApplicationStep3 = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { videoIntroUrl } = req.body;
+
+    // Fetch tenant profile and populate application
+    const tenantProfile = await TenantProfile.findOne({ userId }).populate(
+      "applicationId"
+    );
+
+    if (!tenantProfile) {
+      return res
+        .status(404)
+        .json({ success: false, message: "TenantProfile not found." });
+    }
+
+    const application = tenantProfile.applicationId;
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found. Please complete step 1 first.",
+      });
+    }
+
+    application.videoIntroUrl = videoIntroUrl;
+    application.isCompleted = true;
+
+    await application.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Step 3 saved & application completed",
+      data: application,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 const getApplicationStatus = async (req, res) => {
   try {
     const { propertyId } = req.params;
 
     const application = await Application.findOne({
       tenant: req.user._id,
-      property: propertyId
-    }).populate('property', 'title');
+      property: propertyId,
+    }).populate("property", "title");
 
     if (!application) {
       return res.status(404).json({
         success: false,
-        message: 'Application not found'
+        message: "Application not found",
       });
     }
 
     res.json({
       success: true,
-      data: application
+      data: application,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -490,30 +689,30 @@ const reapplyApplication = async (req, res) => {
     if (!application) {
       return res.status(404).json({
         success: false,
-        message: 'Application not found'
+        message: "Application not found",
       });
     }
 
     if (application.tenant.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
-    application.status = 'pending';
+    application.status = "pending";
     application.appliedAt = new Date();
     await application.save();
 
     res.json({
       success: true,
-      message: 'Application resubmitted successfully',
-      data: application
+      message: "Application resubmitted successfully",
+      data: application,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -522,17 +721,17 @@ const reapplyApplication = async (req, res) => {
 const getSavedProperties = async (req, res) => {
   try {
     const savedProperties = await SavedProperty.find({ tenant: req.user._id })
-      .populate('property')
+      .populate("property")
       .sort({ savedAt: -1 });
 
     res.json({
       success: true,
-      data: savedProperties
+      data: savedProperties,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -546,37 +745,37 @@ const saveProperty = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     // Check if already saved
     const existingSaved = await SavedProperty.findOne({
       tenant: req.user._id,
-      property: propertyId
+      property: propertyId,
     });
 
     if (existingSaved) {
       return res.status(400).json({
         success: false,
-        message: 'Property already saved'
+        message: "Property already saved",
       });
     }
 
     const savedProperty = await SavedProperty.create({
       tenant: req.user._id,
-      property: propertyId
+      property: propertyId,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Property saved successfully',
-      data: savedProperty
+      message: "Property saved successfully",
+      data: savedProperty,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -588,24 +787,24 @@ const unsaveProperty = async (req, res) => {
 
     const result = await SavedProperty.findOneAndDelete({
       tenant: req.user._id,
-      property: propertyId
+      property: propertyId,
     });
 
     if (!result) {
       return res.status(404).json({
         success: false,
-        message: 'Saved property not found'
+        message: "Saved property not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Property unsaved successfully'
+      message: "Property unsaved successfully",
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -624,9 +823,11 @@ module.exports = {
   getDashboardSummary,
   getApplications,
   createApplication,
+  updateApplicationStep2,
+  updateApplicationStep3,
   getApplicationStatus,
   reapplyApplication,
   getSavedProperties,
   saveProperty,
-  unsaveProperty
+  unsaveProperty,
 };
