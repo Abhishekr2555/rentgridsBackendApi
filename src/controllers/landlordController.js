@@ -1,31 +1,32 @@
-const User = require('../models/User');
-const LandlordProfile = require('../models/LandlordProfile');
-const VisitRequest = require('../models/VisitRequest');
-const PreferredTenant = require('../models/PreferredTenant');
-const Property = require('../models/Property');
-const { uploadToCloudinary } = require('../utils/cloudinary');
+const User = require("../models/User");
+const LandlordProfile = require("../models/LandlordProfile");
+const VisitRequest = require("../models/VisitRequest");
+const PreferredTenant = require("../models/PreferredTenant");
+const Property = require("../models/Property");
+const { uploadToCloudinary } = require("../utils/cloudinary");
 
 // Get Profile
 const getProfile = async (req, res) => {
   try {
-    const profile = await LandlordProfile.findOne({ userId: req.user._id })
-      .populate('userId', 'fullName emailId phonenumber profilePhoto');
+    const profile = await LandlordProfile.findOne({
+      userId: req.user._id,
+    }).populate("userId", "fullName emailId phonenumber profilePhoto");
 
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      data: profile
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -39,25 +40,25 @@ const createProfile = async (req, res) => {
     if (profile) {
       return res.status(400).json({
         success: false,
-        message: 'Profile already exists'
+        message: "Profile already exists",
       });
     }
 
     profile = await LandlordProfile.create({
       userId: req.user._id,
       dob,
-      propertyType
+      propertyType,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Profile created successfully',
-      data: profile
+      message: "Profile created successfully",
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -81,19 +82,19 @@ const updateProfile = async (req, res) => {
     if (!profile) {
       return res.status(404).json({
         success: false,
-        message: 'Profile not found'
+        message: "Profile not found",
       });
     }
 
     res.json({
       success: true,
-      message: 'Profile updated successfully',
-      data: profile
+      message: "Profile updated successfully",
+      data: profile,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -104,29 +105,29 @@ const uploadProfilePhoto = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({
         success: false,
-        message: 'No photo uploaded'
+        message: "No photo uploaded",
       });
     }
 
     const result = await uploadToCloudinary(
       req.file.buffer,
-      'profile_photos',
-      'image'
+      "profile_photos",
+      "image"
     );
 
     await User.findByIdAndUpdate(req.user._id, {
-      profilePhoto: result.secure_url
+      profilePhoto: result.secure_url,
     });
 
     res.json({
       success: true,
-      message: 'Profile photo uploaded successfully',
-      photoUrl: result.secure_url
+      message: "Profile photo uploaded successfully",
+      photoUrl: result.secure_url,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -135,15 +136,15 @@ const uploadProfilePhoto = async (req, res) => {
 const getVisitRequests = async (req, res) => {
   try {
     const { status, page = 1, limit = 10 } = req.query;
-    
+
     const query = { landlord: req.user._id };
     if (status) {
       query.status = status;
     }
 
     const visitRequests = await VisitRequest.find(query)
-      .populate('tenant', 'fullName emailId phonenumber')
-      .populate('property', 'title location images')
+      .populate("tenant", "fullName emailId phonenumber")
+      .populate("property", "title location images")
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -157,14 +158,14 @@ const getVisitRequests = async (req, res) => {
         pagination: {
           current: parseInt(page),
           total: Math.ceil(total / limit),
-          hasNext: page * limit < total
-        }
-      }
+          hasNext: page * limit < total,
+        },
+      },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -179,35 +180,35 @@ const updateVisitRequest = async (req, res) => {
     if (!visitRequest) {
       return res.status(404).json({
         success: false,
-        message: 'Visit request not found'
+        message: "Visit request not found",
       });
     }
 
     if (visitRequest.landlord.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
     let updateData = { updatedAt: new Date() };
 
     switch (action) {
-      case 'accept':
-        updateData.status = 'accepted';
+      case "accept":
+        updateData.status = "accepted";
         break;
-      case 'reject':
-        updateData.status = 'rejected';
+      case "reject":
+        updateData.status = "rejected";
         break;
-      case 'schedule':
-        updateData.status = 'scheduled';
+      case "schedule":
+        updateData.status = "scheduled";
         updateData.scheduledDate = new Date(date);
         updateData.notes = note;
         break;
       default:
         return res.status(400).json({
           success: false,
-          message: 'Invalid action'
+          message: "Invalid action",
         });
     }
 
@@ -220,33 +221,56 @@ const updateVisitRequest = async (req, res) => {
     res.json({
       success: true,
       message: `Visit request ${action}ed successfully`,
-      data: updatedRequest
+      data: updatedRequest,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
-// Create Preferred Tenant
 const createPreferredTenant = async (req, res) => {
   try {
-    const { propertyId, tenantTypes, notes } = req.body;
+    const { propertyId } = req.params;
+    const {
+      tenantTypes,
+      moveInDate,
+      leaseDurationPreference,
+      numberOfOccupants,
+      agePreference,
+      genderPreferences,
+      languagePreferences,
+      petsAllowed,
+      smokingAllowed,
+      coupleFriendly,
+    } = req.body;
 
     const property = await Property.findById(propertyId);
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "You are not authorized to set preferences for this property",
+      });
+    }
+
+    const existingCriteria = await PreferredTenant.findOne({
+      landlord: req.user._id,
+      property: propertyId,
+    });
+
+    if (existingCriteria) {
+      return res.status(400).json({
+        success: false,
+        message: "Preferred tenant criteria already exists for this property",
       });
     }
 
@@ -254,117 +278,141 @@ const createPreferredTenant = async (req, res) => {
       landlord: req.user._id,
       property: propertyId,
       tenantTypes,
-      notes
+      moveInDate,
+      leaseDurationPreference,
+      numberOfOccupants,
+      agePreference,
+      genderPreferences,
+      languagePreferences,
+      petsAllowed,
+      smokingAllowed,
+      coupleFriendly,
     });
 
     res.status(201).json({
       success: true,
-      message: 'Preferred tenant created successfully',
-      data: preferredTenant
+      message: "Preferred tenant created successfully",
+      data: preferredTenant,
     });
   } catch (error) {
+    console.error("Error creating preferred tenant:", error);
     res.status(500).json({
       success: false,
-      message: error.message
+      error: error.message,
     });
   }
 };
 
-// Get Preferred Tenants
-const getPreferredTenants = async (req, res) => {
+const getPreferredTenantsByPropertyID = async (req, res) => {
   try {
-    const { propertyId } = req.query;
-    
-    const query = { landlord: req.user._id };
-    if (propertyId) {
-      query.property = propertyId;
+    const { propertyId } = req.params;
+
+    const preferredTenant = await PreferredTenant.findOne({
+      property: propertyId,
+    }).sort({ updatedAt: -1 });
+
+    if (!preferredTenant) {
+      return res.status(404).json({
+        success: false,
+        message: "No preferred tenant criteria found for this property",
+      });
     }
 
-    const preferredTenants = await PreferredTenant.find(query)
-      .populate('property', 'title location');
-
-    res.json({
+    res.status(200).json({
       success: true,
-      data: preferredTenants
+      data: preferredTenant,
     });
   } catch (error) {
+    console.error("Error fetching preferred tenant:", error);
     res.status(500).json({
       success: false,
-      message: error.message
+      error: error.message,
     });
   }
 };
 
-// Update Preferred Tenant
 const updatePreferredTenant = async (req, res) => {
   try {
-    const { preferredTenantId } = req.params;
-    const { tenantTypes, notes } = req.body;
+    const { preferredTenantId, propertyId } = req.params;
 
-    const preferredTenant = await PreferredTenant.findById(preferredTenantId);
-    if (!preferredTenant) {
-      return res.status(404).json({
-        success: false,
-        message: 'Preferred tenant not found'
-      });
-    }
+    const allowedUpdates = [
+      "tenantTypes",
+      "moveInDate",
+      "leaseDurationPreference",
+      "numberOfOccupants",
+      "agePreference",
+      "genderPreferences",
+      "languagePreferences",
+      "petsAllowed",
+      "smokingAllowed",
+      "coupleFriendly",
+    ];
 
-    if (preferredTenant.landlord.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    const updated = await PreferredTenant.findByIdAndUpdate(
-      preferredTenantId,
-      { tenantTypes, notes, updatedAt: new Date() },
-      { new: true }
+    const updates = Object.fromEntries(
+      allowedUpdates
+        .filter((field) => req.body[field] !== undefined)
+        .map((field) => [field, req.body[field]])
     );
 
-    res.json({
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid fields provided for update",
+      });
+    }
+
+    updates.updatedAt = new Date();
+
+    const updatedPreferredTenant = await PreferredTenant.findOneAndUpdate(
+      { _id: preferredTenantId, landlord: req.user._id, property: propertyId },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedPreferredTenant) {
+      return res.status(404).json({
+        success: false,
+        message: "Preferred tenant not found for this property or unauthorized",
+      });
+    }
+
+    res.status(200).json({
       success: true,
-      message: 'Preferred tenant updated successfully',
-      data: updated
+      message: "Preferred tenant updated successfully",
+      data: updatedPreferredTenant,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    console.error("PATCH PreferredTenant Error:", error);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// Delete Preferred Tenant
 const deletePreferredTenant = async (req, res) => {
   try {
-    const { preferredTenantId } = req.params;
+    const { propertyId } = req.params;
 
-    const preferredTenant = await PreferredTenant.findById(preferredTenantId);
-    if (!preferredTenant) {
+    const deleted = await PreferredTenant.findOneAndDelete({
+      property: propertyId,
+      landlord: req.user._id,
+    });
+
+    if (!deleted) {
       return res.status(404).json({
         success: false,
-        message: 'Preferred tenant not found'
+        message: "Preferred tenant not found or unauthorized",
       });
     }
 
-    if (preferredTenant.landlord.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'Unauthorized'
-      });
-    }
-
-    await PreferredTenant.findByIdAndDelete(preferredTenantId);
-
-    res.json({
+    res.status(200).json({
       success: true,
-      message: 'Preferred tenant deleted successfully'
+      message: "Preferred tenant criteria deleted successfully",
+      data: deleted,
     });
   } catch (error) {
+    console.error("Error deleting preferred tenant:", error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: "Server error while deleting preferred tenant",
     });
   }
 };
@@ -377,7 +425,7 @@ module.exports = {
   getVisitRequests,
   updateVisitRequest,
   createPreferredTenant,
-  getPreferredTenants,
+  getPreferredTenantsByPropertyID,
   updatePreferredTenant,
-  deletePreferredTenant
+  deletePreferredTenant,
 };

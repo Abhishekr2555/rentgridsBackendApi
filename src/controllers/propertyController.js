@@ -1,7 +1,10 @@
-const Property = require('../models/Property');
-const Feature = require('../models/Feature');
-const Amenity = require('../models/Amenity');
-const { uploadToCloudinary, deleteFromCloudinary } = require('../utils/cloudinary');
+const Property = require("../models/Property");
+const Feature = require("../models/Feature");
+const Amenity = require("../models/Amenity");
+const {
+  uploadToCloudinary,
+  deleteFromCloudinary,
+} = require("../utils/cloudinary");
 
 // Get All Properties (Public)
 const getAllProperties = async (req, res) => {
@@ -15,15 +18,15 @@ const getAllProperties = async (req, res) => {
       bhk,
       furnishType,
       propertyType,
-      sortBy = 'createdAt',
-      order = 'desc'
+      sortBy = "createdAt",
+      order = "desc",
     } = req.query;
 
-    const query = { status: 'published', isActive: true };
+    const query = { status: "published", isActive: true };
 
     // Apply filters
     if (city) {
-      query['location.city'] = new RegExp(city, 'i');
+      query["location.city"] = new RegExp(city, "i");
     }
     if (minBudget || maxBudget) {
       query.monthlyRent = {};
@@ -40,14 +43,14 @@ const getAllProperties = async (req, res) => {
       query.propertyType = propertyType;
     }
 
-    const sortOrder = order === 'desc' ? -1 : 1;
+    const sortOrder = order === "desc" ? -1 : 1;
     const sort = {};
     sort[sortBy] = sortOrder;
 
     const properties = await Property.find(query)
-      .populate('owner', 'fullName emailId phonenumber profilePhoto')
-      .populate('features', 'name icon')
-      .populate('amenities', 'name icon')
+      .populate("owner", "fullName emailId phonenumber profilePhoto")
+      .populate("features", "name icon")
+      .populate("amenities", "name icon")
       .sort(sort)
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -61,14 +64,14 @@ const getAllProperties = async (req, res) => {
         pagination: {
           current: parseInt(page),
           total: Math.ceil(total / limit),
-          hasNext: page * limit < total
-        }
-      }
+          hasNext: page * limit < total,
+        },
+      },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -79,14 +82,14 @@ const getPropertyById = async (req, res) => {
     const { propertyId } = req.params;
 
     const property = await Property.findById(propertyId)
-      .populate('owner', 'fullName emailId phonenumber profilePhoto')
-      .populate('features', 'name description icon')
-      .populate('amenities', 'name description icon');
+      .populate("owner", "fullName emailId phonenumber profilePhoto")
+      .populate("features", "name description icon")
+      .populate("amenities", "name description icon");
 
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
@@ -96,12 +99,12 @@ const getPropertyById = async (req, res) => {
 
     res.json({
       success: true,
-      data: property
+      data: property,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -115,37 +118,36 @@ const getSimilarProperties = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     const similarProperties = await Property.find({
       _id: { $ne: propertyId },
-      'location.city': property.location.city,
+      "location.city": property.location.city,
       bhk: property.bhk,
       monthlyRent: {
         $gte: property.monthlyRent * 0.8,
-        $lte: property.monthlyRent * 1.2
+        $lte: property.monthlyRent * 1.2,
       },
-      status: 'published',
-      isActive: true
+      status: "published",
+      isActive: true,
     })
-      .populate('owner', 'fullName')
+      .populate("owner", "fullName")
       .limit(5);
 
     res.json({
       success: true,
-      data: similarProperties
+      data: similarProperties,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
-// Get Owner Properties
 const getOwnerProperties = async (req, res) => {
   try {
     const { page = 1, limit = 10, status } = req.query;
@@ -156,8 +158,8 @@ const getOwnerProperties = async (req, res) => {
     }
 
     const properties = await Property.find(query)
-      .populate('features', 'name icon')
-      .populate('amenities', 'name icon')
+      .populate("features", "name icon")
+      .populate("amenities", "name icon")
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
@@ -171,14 +173,14 @@ const getOwnerProperties = async (req, res) => {
         pagination: {
           current: parseInt(page),
           total: Math.ceil(total / limit),
-          hasNext: page * limit < total
-        }
-      }
+          hasNext: page * limit < total,
+        },
+      },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -186,41 +188,68 @@ const getOwnerProperties = async (req, res) => {
 // Create Property
 const createProperty = async (req, res) => {
   try {
-    const propertyData = req.body;
+    // Extract fields from request body
+    const {
+      title,
+      description,
+      propertyType,
+      listingType,
+      monthlyRent,
+      salePrice,
+      securityDeposit,
+      maintenanceCharge,
+      area,
+      areaUnit,
+      bedroom,
+      bathroom,
+      balcony,
+      bhk,
+      floorNo,
+      totalFloors,
+      furnishType,
+      availableFrom,
+      availableFor,
+      city,
+      state,
+      locality,
+      landmark,
+      zipcode,
+      fullAddress,
+      latitude,
+      longitude,
+      features,
+      amenities,
+      landlordSchedule, // may be JSON string if sent via form-data
+    } = req.body;
 
-    // Handle location coordinates
-    if (propertyData.latitude && propertyData.longitude) {
-      propertyData.location = {
-        ...propertyData.location,
-        coordinates: {
-          latitude: parseFloat(propertyData.latitude),
-          longitude: parseFloat(propertyData.longitude)
-        }
-      };
+    // Parse landlordSchedule if sent as string
+    let parsedSchedule = [];
+    if (landlordSchedule) {
+      try {
+        parsedSchedule =
+          typeof landlordSchedule === "string"
+            ? JSON.parse(landlordSchedule)
+            : landlordSchedule;
+      } catch (err) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid landlordSchedule JSON" });
+      }
     }
 
-    // Set location object
-    propertyData.location = {
-      city: propertyData.city,
-      state: propertyData.state,
-      locality: propertyData.locality,
-      landmark: propertyData.landmark,
-      zipcode: propertyData.zipcode,
-      fullAddress: propertyData.fullAddress,
-      coordinates: propertyData.location?.coordinates || {}
+    // Build location object
+    const location = {
+      city,
+      state,
+      locality,
+      landmark: landmark || "",
+      zipcode: zipcode || "",
+      fullAddress,
+      coordinates: {
+        latitude: latitude ? parseFloat(latitude) : undefined,
+        longitude: longitude ? parseFloat(longitude) : undefined,
+      },
     };
-
-    // Clean up individual location fields
-    delete propertyData.city;
-    delete propertyData.state;
-    delete propertyData.locality;
-    delete propertyData.landmark;
-    delete propertyData.zipcode;
-    delete propertyData.fullAddress;
-    delete propertyData.latitude;
-    delete propertyData.longitude;
-
-    propertyData.owner = req.user._id;
 
     // Handle file uploads
     let imageUrls = [];
@@ -232,13 +261,12 @@ const createProperty = async (req, res) => {
           try {
             const result = await uploadToCloudinary(
               file.buffer,
-              'property_images',
-              'image'
+              "property_images",
+              "image"
             );
             imageUrls.push(result.secure_url);
           } catch (error) {
-            console.error('Image upload failed:', error.message);
-            // Continue without this image rather than failing the entire request
+            console.error("Image upload failed:", error.message);
           }
         }
       }
@@ -248,37 +276,61 @@ const createProperty = async (req, res) => {
           try {
             const result = await uploadToCloudinary(
               file.buffer,
-              'property_documents',
-              'raw'
+              "property_documents",
+              "raw"
             );
             documentUrls.push(result.secure_url);
           } catch (error) {
-            console.error('Document upload failed:', error.message);
-            // Continue without this document rather than failing the entire request
+            console.error("Document upload failed:", error.message);
           }
         }
       }
     }
 
-    propertyData.images = imageUrls;
-    propertyData.documents = documentUrls;
-
-    const property = await Property.create(propertyData);
+    // Create property object
+    const property = await Property.create({
+      owner: req.user._id,
+      title,
+      description,
+      propertyType,
+      listingType,
+      monthlyRent,
+      salePrice,
+      securityDeposit,
+      maintenanceCharge,
+      area,
+      areaUnit,
+      bedroom,
+      bathroom,
+      balcony,
+      bhk,
+      floorNo,
+      totalFloors,
+      furnishType,
+      availableFrom,
+      availableFor,
+      location,
+      features,
+      amenities,
+      images: imageUrls,
+      documents: documentUrls,
+      landlordSchedule: parsedSchedule,
+    });
 
     res.status(201).json({
       success: true,
-      message: 'Property created successfully',
-      data: property
+      message: "Property created successfully",
+      data: property,
     });
   } catch (error) {
+    console.error(error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
-// Update Property
 const updateProperty = async (req, res) => {
   try {
     const { propertyId } = req.params;
@@ -288,14 +340,14 @@ const updateProperty = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized: You are not the landlord of this property",
       });
     }
 
@@ -303,19 +355,20 @@ const updateProperty = async (req, res) => {
 
     const updatedProperty = await Property.findByIdAndUpdate(
       propertyId,
-      updateData,
+      { $set: updateData },
       { new: true, runValidators: true }
     );
 
-    res.json({
+    res.status(200).json({
       success: true,
-      message: 'Property updated successfully',
-      data: updatedProperty
+      message: "Property updated successfully",
+      data: updatedProperty,
     });
   } catch (error) {
+    console.error("Update Property Error:", error);
     res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal Server Error",
     });
   }
 };
@@ -330,14 +383,14 @@ const updatePropertyStatus = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
@@ -347,13 +400,13 @@ const updatePropertyStatus = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Property status updated successfully',
-      data: { status: property.status }
+      message: "Property status updated successfully",
+      data: { status: property.status },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -367,14 +420,14 @@ const deleteProperty = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
@@ -382,12 +435,12 @@ const deleteProperty = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Property deleted successfully'
+      message: "Property deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -401,21 +454,21 @@ const uploadPropertyImages = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'No images uploaded'
+        message: "No images uploaded",
       });
     }
 
@@ -423,8 +476,8 @@ const uploadPropertyImages = async (req, res) => {
     for (const file of req.files) {
       const result = await uploadToCloudinary(
         file.buffer,
-        'property_images',
-        'image'
+        "property_images",
+        "image"
       );
       imageUrls.push(result.secure_url);
     }
@@ -434,13 +487,13 @@ const uploadPropertyImages = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Images uploaded successfully',
-      imageUrls
+      message: "Images uploaded successfully",
+      imageUrls,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -455,28 +508,28 @@ const deletePropertyImage = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
-    property.images = property.images.filter(img => img !== imageUrl);
+    property.images = property.images.filter((img) => img !== imageUrl);
     await property.save();
 
     res.json({
       success: true,
-      message: 'Image deleted successfully'
+      message: "Image deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -490,21 +543,21 @@ const uploadPropertyDocuments = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'No documents uploaded'
+        message: "No documents uploaded",
       });
     }
 
@@ -512,8 +565,8 @@ const uploadPropertyDocuments = async (req, res) => {
     for (const file of req.files) {
       const result = await uploadToCloudinary(
         file.buffer,
-        'property_documents',
-        'raw'
+        "property_documents",
+        "raw"
       );
       documentUrls.push(result.secure_url);
     }
@@ -523,13 +576,13 @@ const uploadPropertyDocuments = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Documents uploaded successfully',
-      documentUrls
+      message: "Documents uploaded successfully",
+      documentUrls,
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -544,28 +597,28 @@ const deletePropertyDocument = async (req, res) => {
     if (!property) {
       return res.status(404).json({
         success: false,
-        message: 'Property not found'
+        message: "Property not found",
       });
     }
 
     if (property.owner.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Unauthorized'
+        message: "Unauthorized",
       });
     }
 
-    property.documents = property.documents.filter(doc => doc !== docUrl);
+    property.documents = property.documents.filter((doc) => doc !== docUrl);
     await property.save();
 
     res.json({
       success: true,
-      message: 'Document deleted successfully'
+      message: "Document deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
@@ -582,5 +635,5 @@ module.exports = {
   uploadPropertyImages,
   deletePropertyImage,
   uploadPropertyDocuments,
-  deletePropertyDocument
+  deletePropertyDocument,
 };
