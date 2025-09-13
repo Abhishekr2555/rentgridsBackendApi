@@ -3,6 +3,7 @@ const LandlordProfile = require("../models/LandlordProfile");
 const VisitRequest = require("../models/VisitRequest");
 const PreferredTenant = require("../models/PreferredTenant");
 const Property = require("../models/Property");
+const Schedule = require("../models/Schedule");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 
 // Get Profile
@@ -174,7 +175,7 @@ const getVisitRequests = async (req, res) => {
 const updateVisitRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
-    const { action, date, note } = req.body;
+    const { action, date, time, note } = req.body;
 
     const visitRequest = await VisitRequest.findById(requestId);
     if (!visitRequest) {
@@ -200,10 +201,27 @@ const updateVisitRequest = async (req, res) => {
       case "reject":
         updateData.status = "rejected";
         break;
+      case "complete":
+        updateData.status = "completed";
+        break;
       case "schedule":
         updateData.status = "scheduled";
         updateData.scheduledDate = new Date(date);
         updateData.notes = note;
+        updateData.slots = [
+          ...(updateData.slots ?? []),
+          { scheduledTime: time },
+        ];
+
+        await Schedule.create({
+          tenant: visitRequest.tenant,
+          landlord: visitRequest.landlord,
+          property: visitRequest.property,
+          date,
+          time,
+          status: "scheduled",
+          notes: note,
+        });
         break;
       default:
         return res.status(400).json({
@@ -227,6 +245,61 @@ const updateVisitRequest = async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+const RescheduleVisitRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { scheduledDate, time, slots } = req.body;
+    const landlordId = req.user._id;
+
+    if (!scheduledDate || (!time && !slots)) {
+      return res.status(400).json({
+        success: false,
+        message: "scheduledDate and time of slots are required",
+      });
+    }
+
+    const visit = await VisitRequest.findById(requestId).populate(
+      "property",
+      "landlord"
+    );
+    console.log("visit", visit);
+
+    if (!visit) {
+      return res.status(404).json({
+        success: false,
+        message: "Visit request not found",
+      });
+    }
+
+    if (visit?.landlord?.toString() !== landlordId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to reschedule this visit",
+      });
+    }
+
+    visit.scheduledDate = scheduledDate;
+    visit.slots = slots?.length ? slots : [{ scheduledTime: time }];
+    visit.status = "scheduled";
+    visit.updatedAt = new Date();
+
+    await visit.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Visit rescheduled successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error rescheduling visit:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reschedule visit",
+      error: error.message,
     });
   }
 };
@@ -424,6 +497,7 @@ module.exports = {
   uploadProfilePhoto,
   getVisitRequests,
   updateVisitRequest,
+  RescheduleVisitRequest,
   createPreferredTenant,
   getPreferredTenantsByPropertyID,
   updatePreferredTenant,

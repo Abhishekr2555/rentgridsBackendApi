@@ -4,6 +4,8 @@ const Application = require("../models/Application");
 const SavedProperty = require("../models/SavedProperty");
 const Property = require("../models/Property");
 const UniversalTenantApplication = require("../models/UniversalTenantApplication");
+const VisitRequest = require("../models/VisitRequest");
+const Schedule = require("../models/Schedule");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 
 // Get Profile
@@ -410,93 +412,217 @@ const uploadVideoIntro = async (req, res) => {
 };
 
 // Get Dashboard Summary
-const getDashboardSummary = async (req, res) => {
+const getDashboard = async (req, res) => {
   try {
-    const applications = await Application.find({ tenant: req.user._id });
-    const savedProperties = await SavedProperty.find({ tenant: req.user._id });
+    const tenantId = req.user._id;
 
-    const summary = {
-      totalApplications: applications.length,
-      pendingApplications: applications.filter(
-        (app) => app.status === "pending"
-      ).length,
-      acceptedApplications: applications.filter(
-        (app) => app.status === "accepted"
-      ).length,
-      savedPropertiesCount: savedProperties.length,
-      recentActivity: applications.slice(-5).reverse(),
-    };
+    if (!tenantId) {
+      return res
+        .status(400)
+        .json({ success: false, message: "tenantId is required" });
+    }
+    const [
+      pendingRequestsCount,
+      requestedVisitsCount,
+      scheduledVisitsCount,
+      savedPropertiesCount,
+    ] = await Promise.all([
+      VisitRequest.countDocuments({ tenant: tenantId, status: "pending" }),
 
-    res.json({
+      VisitRequest.countDocuments({ tenant: tenantId }),
+
+      VisitRequest.countDocuments({ tenant: tenantId, status: "scheduled" }),
+
+      SavedProperty.countDocuments({ tenant: tenantId }),
+    ]);
+
+    return res.status(200).json({
       success: true,
-      data: summary,
+      data: {
+        pendingRequests: pendingRequestsCount,
+        totalVisitRequests: requestedVisitsCount,
+        scheduledVisits: scheduledVisitsCount,
+        savedProperties: savedPropertiesCount,
+      },
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: error.message,
+      message: "Failed to fetch tenant stats",
+      error: error.message,
     });
   }
 };
 
-// Get Applications
-// const getApplications = async (req, res) => {
-//   try {
-//     const { status, page = 1, limit = 10 } = req.query;
+const createscheduleVisitRequest = async (req, res) => {
+  try {
+    const tenantId = req.user._id;
+    const { property, scheduledDate, slots, status, notes } = req.body;
+    const propertyDoc = await Property.findById(property);
+    console.log('propertyDoc', propertyDoc);
+  
+    if (!propertyDoc) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Property not found" });
+    }
 
-//     const query = { tenant: req.user._id };
-//     if (status) {
-//       query.status = status;
-//     }
+    const landlordId = propertyDoc?.owner;
+    console.log('landlordId', landlordId);
+    
 
-//     const applications = await Application.find(query)
-//       .populate("property", "title images monthlyRent location")
-//       .populate("landlord", "fullName emailId phonenumber")
-//       .sort({ appliedAt: -1 })
-//       .limit(limit * 1)
-//       .skip((page - 1) * limit);
+    if (!tenantId || !property || !scheduledDate || !slots.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "property,scheduledDate, and scheduledTime are required",
+      });
+    }
 
-//     const total = await Application.countDocuments(query);
+    const existingSlot = await VisitRequest.findOne({
+      tenant: tenantId,
+      property,
+      scheduledDate,
+      slots: {
+        $elemMatch: {
+          scheduledTime: { $in: slots.map((s) => s.scheduledTime) },
+        },
+      },
+      status: { $in: ["pending", "scheduled"] },
+    });
 
-//     res.json({
-//       success: true,
-//       data: {
-//         applications,
-//         pagination: {
-//           current: parseInt(page),
-//           total: Math.ceil(total / limit),
-//           hasNext: page * limit < total,
-//         },
-//       },
-//     });
-//   } catch (error) {
-//     res.status(500).json({
-//       success: false,
-//       message: error.message,
-//     });
-//   }
-// };
+    if (existingSlot) {
+      return res.status(409).json({
+        success: false,
+        message: "You already have a visit request for this exact time slot.",
+      });
+    }
 
-// const getApplications = async (req, res) => {
-//   try {
-//     const { applicationId } = req.params;
+    const visitRequest = await VisitRequest.create({
+      tenant: tenantId,
+      landlord: landlordId,
+      property,
+      scheduledDate,
+      slots,
+      notes,
+      status: status,
+    });
 
-//     const application = await UniversalTenantApplication.findOne({
-//       applicationId: applicationId,
-//     }).populate("applicationId");
+    return res.status(201).json({
+      success: true,
+      message: "Visit request scheduled successfully",
+      data: visitRequest,
+    });
+  } catch (error) {
+    console.error("Error scheduling visit request:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to schedule visit request",
+      error: error.message,
+    });
+  }
+};
 
-//     if (!application) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Application not found for this tenant",
-//       });
-//     }
+const getVisitRequestStatus = async (req, res) => {
+  try {
+    const tenantId = req.user._id;
+    const { status } = req.query;
 
-//     res.json({ success: true, data: application });
-//   } catch (err) {
-//     res.status(500).json({ success: false, message: err.message });
-//   }
-// };
+    const filter = { tenant: tenantId };
+    if (status) {
+      filter.status = status;
+    }
+
+    const visitRequests = await VisitRequest.find(filter)
+      .populate("landlord", "name email")
+      .populate("property", "title location");
+
+    res.status(200).json({
+      success: true,
+      data: visitRequests,
+    });
+  } catch (error) {
+    console.error("Error fetching tenant visit requests:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch visit requests",
+      error: error.message,
+    });
+  }
+};
+
+const acceptRescheduleRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const tenantId = req.user._id;
+
+    const visit = await VisitRequest.findById(requestId);
+    if (!visit) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Visit request not found" });
+    }
+
+    if (visit.tenant.toString() !== tenantId.toString()) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Not authorized" });
+    }
+
+    visit.status = "scheduled";
+    visit.updatedAt = new Date();
+
+    await visit.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Reschedule accepted successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error accepting reschedule:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const rejectRescheduleRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const tenantId = req.user._id;
+
+    const visit = await VisitRequest.findById(requestId);
+    if (!visit) {
+      return res.status(404).json({
+        success: false,
+        message: "Visit request not found",
+      });
+    }
+
+    if (visit.tenant.toString() !== tenantId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to reject this reschedule",
+      });
+    }
+
+    visit.status = "rejected";
+    visit.updatedAt = new Date();
+
+    await visit.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Reschedule rejected successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error rejecting reschedule:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to reject rescheduled visit",
+      error: error.message,
+    });
+  }
+};
 
 const getApplications = async (req, res) => {
   try {
@@ -739,7 +865,7 @@ const getSavedProperties = async (req, res) => {
 // Save Property
 const saveProperty = async (req, res) => {
   try {
-    const { propertyId } = req.body;
+    const { propertyId } = req.params;
 
     const property = await Property.findById(propertyId);
     if (!property) {
@@ -820,7 +946,7 @@ module.exports = {
   updateRentalHistory,
   uploadDocument,
   uploadVideoIntro,
-  getDashboardSummary,
+  getDashboard,
   getApplications,
   createApplication,
   updateApplicationStep2,
@@ -830,4 +956,8 @@ module.exports = {
   getSavedProperties,
   saveProperty,
   unsaveProperty,
+  createscheduleVisitRequest,
+  getVisitRequestStatus,
+  acceptRescheduleRequest,
+  rejectRescheduleRequest,
 };

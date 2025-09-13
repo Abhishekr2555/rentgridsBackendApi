@@ -10,6 +10,7 @@ const {
   getPreferredTenantsByPropertyID,
   updatePreferredTenant,
   deletePreferredTenant,
+  RescheduleVisitRequest
 } = require("../controllers/landlordController");
 const { auth, requireRole } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -29,6 +30,9 @@ router.post("/profile/photo", upload.single("photo"), uploadProfilePhoto);
 // Visit Requests
 router.get("/visit-requests", getVisitRequests);
 router.patch("/visit-requests/:requestId", updateVisitRequest);
+
+// Reschedule Visit Request
+router.patch('/visit-requests/:requestId/reschedule', RescheduleVisitRequest);
 
 // Preferred Tenants
 router.post("/property/:propertyId/preferred-tenants", createPreferredTenant);

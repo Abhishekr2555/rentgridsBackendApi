@@ -4,7 +4,7 @@ const Property = require('../models/Property');
 // Create Schedule
 const createSchedule = async (req, res) => {
   try {
-    const { property, date, time, notes } = req.body;
+    const { property, date, time } = req.body;
 
     const propertyDoc = await Property.findById(property);
     if (!propertyDoc) {
@@ -20,7 +20,6 @@ const createSchedule = async (req, res) => {
       property,
       date,
       time,
-      notes
     });
 
     res.status(201).json({
