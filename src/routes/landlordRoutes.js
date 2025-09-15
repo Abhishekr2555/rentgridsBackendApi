@@ -10,7 +10,9 @@ const {
   getPreferredTenantsByPropertyID,
   updatePreferredTenant,
   deletePreferredTenant,
-  RescheduleVisitRequest
+  RescheduleVisitRequest,
+  acceptRescheduleRequest,
+  rejectRescheduleRequest
 } = require("../controllers/landlordController");
 const { auth, requireRole } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -42,5 +44,9 @@ router.patch(
   updatePreferredTenant
 );
 router.delete("/property/:propertyId/preferred-tenants", deletePreferredTenant);
+
+// Acceept or Reject Reschedule Request From Tenant
+router.patch("/visit-requests/:requestId/accept-reschedule", acceptRescheduleRequest);
+router.patch("/visit-requests/:requestId/reject-reschedule", rejectRescheduleRequest);
 
 module.exports = router;

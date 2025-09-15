@@ -18,13 +18,7 @@ const visitRequestSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: [
-      "pending",
-      "accepted",
-      "rejected",
-      "scheduled",
-      "completed",
-    ],
+    enum: ["pending", "accepted", "rejected", "scheduled", "completed"],
     default: "pending",
   },
   scheduledDate: {
@@ -54,7 +48,7 @@ const visitRequestSchema = new mongoose.Schema({
 visitRequestSchema.index({ landlord: 1, status: 1 });
 visitRequestSchema.index({ tenant: 1, status: 1 });
 visitRequestSchema.index(
-  { tenant: 1, property: 1, scheduledDate: 1, scheduledTime: 1 },
+  { tenant: 1, property: 1, scheduledDate: 1 },
   { unique: true }
 );
 

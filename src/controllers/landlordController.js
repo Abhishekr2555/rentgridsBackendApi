@@ -266,7 +266,6 @@ const RescheduleVisitRequest = async (req, res) => {
       "property",
       "landlord"
     );
-    console.log("visit", visit);
 
     if (!visit) {
       return res.status(404).json({
@@ -282,8 +281,35 @@ const RescheduleVisitRequest = async (req, res) => {
       });
     }
 
-    visit.scheduledDate = scheduledDate;
-    visit.slots = slots?.length ? slots : [{ scheduledTime: time }];
+    const startOfDay = new Date(scheduledDate);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(scheduledDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const newSlots = slots?.length ? slots : [{ scheduledTime: time }];
+    const scheduledTimes = newSlots.map((s) => s.scheduledTime.trim());
+
+    const existingDate = new Date(visit.scheduledDate);
+    existingDate.setHours(0, 0, 0, 0);
+
+    const sameDate = existingDate.getTime() === startOfDay.getTime();
+    const sameSlots =
+      visit.slots.length === newSlots.length &&
+      visit.slots.every((slot) =>
+        scheduledTimes.includes(slot.scheduledTime.trim())
+      );
+
+    if (sameDate && sameSlots) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Same Date Same slot again can not Reschedule. Please choose a different time.",
+      });
+    }
+
+    visit.scheduledDate = startOfDay;
+    visit.slots = newSlots;
     visit.status = "scheduled";
     visit.updatedAt = new Date();
 
@@ -299,6 +325,96 @@ const RescheduleVisitRequest = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to reschedule visit",
+      error: error.message,
+    });
+  }
+};
+
+const acceptRescheduleRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const landlordId = req.user._id;
+
+    const visit = await VisitRequest.findById(requestId);
+    if (!visit) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Visit request not found" });
+    }
+
+    if (visit?.landlord.toString() !== landlordId.toString()) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Not authorized" });
+    }
+
+    if (visit.status === "rejected") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This visit request has already been rejected and cannot be updated again.",
+      });
+    }
+
+    visit.status = "scheduled";
+    visit.updatedAt = new Date();
+
+    await visit.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Reschedule accepted successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error accepting reschedule:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const rejectRescheduleRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const landlordId = req.user._id;
+
+    const visit = await VisitRequest.findById(requestId);
+    if (!visit) {
+      return res.status(404).json({
+        success: false,
+        message: "Visit request not found",
+      });
+    }
+
+    if (visit?.landlord.toString() !== landlordId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to reject this reschedule",
+      });
+    }
+
+    visit.status = "rejected";
+    visit.updatedAt = new Date();
+
+    if (visit.status === "rejected") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This visit has been rejected and cannot be rescheduled again.",
+      });
+    }
+
+    await visit.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Reschedule rejected successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error rejecting reschedule:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to reject rescheduled visit",
       error: error.message,
     });
   }
@@ -502,4 +618,6 @@ module.exports = {
   getPreferredTenantsByPropertyID,
   updatePreferredTenant,
   deletePreferredTenant,
+  acceptRescheduleRequest,
+  rejectRescheduleRequest,
 };

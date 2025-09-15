@@ -6,6 +6,8 @@ const Property = require("../models/Property");
 const UniversalTenantApplication = require("../models/UniversalTenantApplication");
 const VisitRequest = require("../models/VisitRequest");
 const Schedule = require("../models/Schedule");
+const PreferredTenant = require("../models/PreferredTenant");
+const { calculateMatchPercentage } = require("../utils/matchCalculator");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 
 // Get Profile
@@ -459,8 +461,8 @@ const createscheduleVisitRequest = async (req, res) => {
     const tenantId = req.user._id;
     const { property, scheduledDate, slots, status, notes } = req.body;
     const propertyDoc = await Property.findById(property);
-    console.log('propertyDoc', propertyDoc);
-  
+    console.log("propertyDoc", propertyDoc);
+
     if (!propertyDoc) {
       return res
         .status(404)
@@ -468,8 +470,7 @@ const createscheduleVisitRequest = async (req, res) => {
     }
 
     const landlordId = propertyDoc?.owner;
-    console.log('landlordId', landlordId);
-    
+    console.log("landlordId", landlordId);
 
     if (!tenantId || !property || !scheduledDate || !slots.length === 0) {
       return res.status(400).json({
@@ -545,6 +546,87 @@ const getVisitRequestStatus = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch visit requests",
+      error: error.message,
+    });
+  }
+};
+
+const RescheduleRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { scheduledDate, time, slots } = req.body;
+    const tenantId = req.user._id;
+
+    if (!scheduledDate || (!time && !slots)) {
+      return res.status(400).json({
+        success: false,
+        message: "scheduledDate and time of slots are required",
+      });
+    }
+
+    const visit = await VisitRequest.findById(requestId).populate(
+      "property",
+      "tenant"
+    );
+
+    if (!visit) {
+      return res.status(404).json({
+        success: false,
+        message: "Visit request not found",
+      });
+    }
+
+    if (visit?.tenant?.toString() !== tenantId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to reschedule this visit",
+      });
+    }
+
+    const startOfDay = new Date(scheduledDate);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(scheduledDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const newSlots = slots?.length ? slots : [{ scheduledTime: time }];
+    const scheduledTimes = newSlots.map((s) => s.scheduledTime.trim());
+
+    const existingDate = new Date(visit.scheduledDate);
+    existingDate.setHours(0, 0, 0, 0);
+
+    const sameDate = existingDate.getTime() === startOfDay.getTime();
+    const sameSlots =
+      visit.slots.length === newSlots.length &&
+      visit.slots.every((slot) =>
+        scheduledTimes.includes(slot.scheduledTime.trim())
+      );
+
+    if (sameDate && sameSlots) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Same Date Same slot again can not Reschedule. Please choose a different time.",
+      });
+    }
+
+    visit.scheduledDate = startOfDay;
+    visit.slots = newSlots;
+    visit.status = "pending";
+    visit.updatedAt = new Date();
+
+    await visit.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Visit rescheduled successfully",
+      data: visit,
+    });
+  } catch (error) {
+    console.error("Error rescheduling visit:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reschedule visit",
       error: error.message,
     });
   }
@@ -960,4 +1042,5 @@ module.exports = {
   getVisitRequestStatus,
   acceptRescheduleRequest,
   rejectRescheduleRequest,
+  RescheduleRequest,
 };

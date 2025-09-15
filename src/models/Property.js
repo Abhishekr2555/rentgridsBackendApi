@@ -110,18 +110,17 @@ const propertySchema = new mongoose.Schema({
       ref: "Amenity",
     },
   ],
-
-  landlordSchedule: [
-    {
-      date: { type: Date, required: true },
-      slots: [
-        {
-          start: { type: String, required: true },
-          end: { type: String, required: true },
-        },
-      ],
-    },
-  ],
+  // landlordSchedule: [
+  //   {
+  //     date: { type: Date, required: true },
+  //     slots: [
+  //       {
+  //         start: { type: String, required: true },
+  //         end: { type: String, required: true },
+  //       },
+  //     ],
+  //   },
+  // ],
 
   images: [String],
   documents: [String],

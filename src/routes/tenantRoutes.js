@@ -24,6 +24,7 @@ const {
   getVisitRequestStatus,
   acceptRescheduleRequest,
   rejectRescheduleRequest,
+  RescheduleRequest
 } = require("../controllers/tenantController");
 const { auth, requireRole } = require("../middleware/auth");
 const upload = require("../middleware/upload");
@@ -73,7 +74,10 @@ router.post("/visit-requests", createscheduleVisitRequest);
 //Visit Request Status
 router.get("/visit-requests", getVisitRequestStatus);
 
-// Accetpt and Reject Reschedule Request
+// Reschedule Visit Request
+router.patch("/visit-requests/:requestId/reschedule", RescheduleRequest);
+
+// Accetpt and Reject Reschedule Request From Landlord
 router.patch("/visit-requests/:requestId/accept-reschedule", acceptRescheduleRequest);
 router.patch("/visit-requests/:requestId/reject-reschedule", rejectRescheduleRequest);
 module.exports = router;
